@@ -110,49 +110,6 @@
         opacity: 0.55;
         cursor: wait;
       }
-      .manual-paste-box {
-        margin-top: 14px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        width: 100%;
-        max-width: 320px;
-        background: rgba(28, 28, 30, 0.92);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 16px;
-        padding: 6px 6px 6px 14px;
-        box-sizing: border-box;
-        animation: scaleFadeIn 0.2s ease-out;
-      }
-      .manual-paste-input {
-        flex: 1;
-        min-width: 0;
-        background: transparent;
-        border: none;
-        outline: none;
-        color: #ffffff;
-        font-size: 16px;
-        font-family: inherit;
-      }
-      .manual-paste-input::placeholder {
-        color: #8e8e93;
-      }
-      .manual-paste-go {
-        background: #ffffff;
-        color: #000000;
-        border: none;
-        border-radius: 12px;
-        padding: 9px 14px;
-        min-height: 38px;
-        font-size: 0.85rem;
-        font-weight: 700;
-        cursor: pointer;
-        touch-action: manipulation;
-        flex-shrink: 0;
-      }
-      .manual-paste-go:active {
-        transform: scale(0.95);
-      }
       .status-text {
         color: #8e8e93;
         font-size: 0.9rem;
@@ -429,11 +386,6 @@
                 <span>Colar Link</span>
             </button>
 
-            <div class="manual-paste-box hidden" id="manualPasteBox">
-                <input type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="manual-paste-input" id="manualUrlInput" placeholder="Cole o link do vídeo aqui..." aria-label="Link do vídeo" />
-                <button type="button" class="manual-paste-go" id="manualPasteGoBtn">Baixar</button>
-            </div>
-
             <div class="status-text" id="statusText">Toque no logo ou em Colar Link</div>
             <div class="error-text" id="errorText"></div>
         </div>
@@ -474,7 +426,7 @@
             </div>
         </div>
 
-        <div class="version-badge" id="versionBadge" title="Toque para checar atualizações | Toque duplo para forçar recarga">v1.4.1</div>
+        <div class="version-badge" id="versionBadge" title="Toque para checar atualizações | Toque duplo para forçar recarga">v1.4.2</div>
         <div class="update-toast" id="updateToast"></div>
 
         <div class="install-banner hidden" id="installBanner">
@@ -494,7 +446,7 @@
     </div>
 
     <script>
-        const APP_VERSION = '1.4.1';
+        const APP_VERSION = '1.4.2';
 
         let isLoading = false;
 
@@ -534,9 +486,6 @@
             const magicBtn = document.getElementById('magicBtn');
             const magicIcon = document.getElementById('magicIcon');
             const pasteBtn = document.getElementById('pasteBtn');
-            const manualPasteBox = document.getElementById('manualPasteBox');
-            const manualUrlInput = document.getElementById('manualUrlInput');
-            const manualPasteGoBtn = document.getElementById('manualPasteGoBtn');
             const statusText = document.getElementById('statusText');
             const errorText = document.getElementById('errorText');
 
@@ -843,7 +792,6 @@
                 isLoading = true;
                 magicIcon.classList.add('pulsing');
                 pasteBtn.disabled = true;
-                manualPasteBox.classList.add('hidden');
                 statusText.textContent = 'Processando e preparando o vídeo...';
                 
                 try {
@@ -900,17 +848,10 @@
                 }
             };
 
-            const openManualPasteFallback = (hintMsg) => {
-                manualPasteBox.classList.remove('hidden');
-                manualUrlInput.value = '';
-                setTimeout(() => manualUrlInput.focus(), 50);
-                if (hintMsg) showError(hintMsg);
-            };
-
             const handlePasteTrigger = async () => {
                 if (isLoading) return;
                 if (!navigator.clipboard || !navigator.clipboard.readText) {
-                    openManualPasteFallback('Cole o link no campo abaixo para continuar.');
+                    showError('Navegador sem suporte à leitura automática da área de transferência.');
                     return;
                 }
                 try {
@@ -919,19 +860,10 @@
                     if (extractedUrl) {
                         processDownload(extractedUrl);
                     } else {
-                        openManualPasteFallback('Nenhum link válido encontrado. Cole abaixo:');
+                        showError('Nenhum link válido encontrado na área de transferência.');
                     }
                 } catch (err) {
-                    openManualPasteFallback('Permita colar ou cole o link manualmente abaixo:');
-                }
-            };
-
-            const submitManualUrl = () => {
-                const extractedUrl = extractFirstUrl(manualUrlInput.value.trim());
-                if (extractedUrl) {
-                    processDownload(extractedUrl);
-                } else {
-                    showError('Cole uma URL válida começando com http:// ou https://');
+                    showError('Para a mágica funcionar, aceite colar o link da área de transferência.');
                 }
             };
 
@@ -966,8 +898,6 @@
                 }
                 currentFile = null;
                 currentDownloadLink = '';
-                manualUrlInput.value = '';
-                manualPasteBox.classList.add('hidden');
 
                 resultView.classList.add('hidden');
                 mainView.classList.remove('hidden');
@@ -977,7 +907,7 @@
                 isLoading = false;
             });
 
-            // Gatilhos de Colar (Logo + Botão Colar Link + Campo Manual + Ctrl/Cmd+V global)
+            // Gatilhos de Colar (Logo + Botão Colar Link + Ctrl/Cmd+V global)
             magicBtn.addEventListener('click', handlePasteTrigger);
             magicBtn.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -987,26 +917,8 @@
             });
             pasteBtn.addEventListener('click', handlePasteTrigger);
 
-            manualPasteGoBtn.addEventListener('click', submitManualUrl);
-            manualUrlInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    submitManualUrl();
-                }
-            });
-            manualUrlInput.addEventListener('paste', (e) => {
-                const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
-                const extractedUrl = extractFirstUrl(pasted);
-                if (extractedUrl) {
-                    e.preventDefault();
-                    manualUrlInput.value = extractedUrl;
-                    processDownload(extractedUrl);
-                }
-            });
-
             document.addEventListener('paste', (e) => {
                 if (isLoading || !resultView.classList.contains('hidden')) return;
-                if (document.activeElement === manualUrlInput) return;
                 const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
                 const extractedUrl = extractFirstUrl(pasted);
                 if (extractedUrl) {
