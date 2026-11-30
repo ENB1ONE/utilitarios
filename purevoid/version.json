@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "app": "PureVoid",
-  "updated_at": "2026-11-30T00:52:00Z",
-  "changelog": "Adiciona botao Colar Link abaixo do logo e botao Compartilhar ao lado de Salvar na Galeria (otimizado para iOS e Android)."
+  "updated_at": "2026-11-30T01:10:00Z",
+  "changelog": "Adiciona disparo automatico via ?url= (para Atalhos do iOS) e share_target no manifest.json para Android."
 }

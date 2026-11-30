@@ -474,7 +474,7 @@
             </div>
         </div>
 
-        <div class="version-badge" id="versionBadge" title="Toque para checar atualizações | Toque duplo para forçar recarga">v1.4.0</div>
+        <div class="version-badge" id="versionBadge" title="Toque para checar atualizações | Toque duplo para forçar recarga">v1.4.1</div>
         <div class="update-toast" id="updateToast"></div>
 
         <div class="install-banner hidden" id="installBanner">
@@ -494,10 +494,13 @@
     </div>
 
     <script>
-        const APP_VERSION = '1.4.0';
+        const APP_VERSION = '1.4.1';
+
+        let isLoading = false;
 
         // Registro e ciclo de vida do Service Worker
         if ('serviceWorker' in navigator) {
+            let hadController = !!navigator.serviceWorker.controller;
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js').then((reg) => {
                     console.log('[PureVoid SW] Registrado');
@@ -507,7 +510,12 @@
 
             let isRefreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (!isRefreshing) {
+                if (!hadController) {
+                    hadController = true;
+                    return;
+                }
+                const rv = document.getElementById('resultView');
+                if (!isRefreshing && !isLoading && (!rv || rv.classList.contains('hidden'))) {
                     isRefreshing = true;
                     window.location.reload();
                 }
@@ -516,7 +524,6 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             let deferredPrompt = null;
-            let isLoading = false;
             let currentDownloadLink = '';
             let currentCleanTitle = 'video';
             let currentFilename = 'video.mp4';
@@ -722,6 +729,9 @@
             };
 
             const checkAppUpdate = async (isManual = false) => {
+                if (!isManual && (isLoading || !resultView.classList.contains('hidden'))) {
+                    return;
+                }
                 try {
                     if (isManual) {
                         versionBadge.textContent = '🔄 Checando...';
@@ -1004,6 +1014,20 @@
                     processDownload(extractedUrl);
                 }
             });
+
+            // Disparo automático via ?url= / ?text= (Atalhos do iOS ou Web Share Target do Android)
+            const initialParams = new URLSearchParams(window.location.search);
+            const sharedParam = initialParams.get('url') || initialParams.get('text') || initialParams.get('title');
+            const autoSharedUrl = extractFirstUrl(sharedParam);
+            if (autoSharedUrl) {
+                initialParams.delete('url');
+                initialParams.delete('text');
+                initialParams.delete('title');
+                const remainingQuery = initialParams.toString();
+                const cleanPath = window.location.pathname + (remainingQuery ? `?${remainingQuery}` : '');
+                window.history.replaceState({}, document.title, cleanPath);
+                processDownload(autoSharedUrl);
+            }
         });
     </script>
 </body>

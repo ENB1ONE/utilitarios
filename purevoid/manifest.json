@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "PureVoid",
   "short_name": "PureVoid",
   "description": "Um buraco negro para seus links. Baixe qualquer coisa em 1 clique.",
@@ -7,6 +7,16 @@
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
       "src": "icon-192.png",
