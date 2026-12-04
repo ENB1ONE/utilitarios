@@ -16,6 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PureVoid">
     <link rel="apple-touch-icon" href="icon-512.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
 
     <style>
       body {
@@ -426,7 +427,7 @@
             </div>
         </div>
 
-        <div class="version-badge" id="versionBadge" title="Toque para checar atualizações | Toque duplo para forçar recarga">v1.4.2</div>
+        <div class="version-badge" id="versionBadge" title="Toque para checar atualizações | Toque duplo para forçar recarga">v1.4.3</div>
         <div class="update-toast" id="updateToast"></div>
 
         <div class="install-banner hidden" id="installBanner">
@@ -446,7 +447,7 @@
     </div>
 
     <script>
-        const APP_VERSION = '1.4.2';
+        const APP_VERSION = '1.4.3';
 
         let isLoading = false;
 
@@ -481,6 +482,10 @@
             let currentFilename = 'video.mp4';
             let currentFile = null;
             let currentBlobUrl = null;
+            let errorTimer = null;
+            let toastTimer = null;
+            let blobAbortController = null;
+            const MAX_BLOB_PRELOAD_BYTES = 80 * 1024 * 1024;
 
             const mainView = document.getElementById('mainView');
             const magicBtn = document.getElementById('magicBtn');
@@ -533,18 +538,20 @@
             }
 
             const showError = (msg) => {
+                if (errorTimer) clearTimeout(errorTimer);
                 errorText.textContent = msg;
                 errorText.classList.add('visible');
-                setTimeout(() => {
+                errorTimer = setTimeout(() => {
                     errorText.classList.remove('visible');
-                }, 4000);
+                }, 6000);
             };
 
             const showToast = (msg, duration = 2500) => {
                 if (!updateToast) return;
+                if (toastTimer) clearTimeout(toastTimer);
                 updateToast.textContent = msg;
                 updateToast.classList.add('visible');
-                setTimeout(() => {
+                toastTimer = setTimeout(() => {
                     updateToast.classList.remove('visible');
                 }, duration);
             };
@@ -789,6 +796,10 @@
             // Extração e download da mídia
             const processDownload = async (targetUrl) => {
                 if (!targetUrl || isLoading) return;
+                if (blobAbortController) {
+                    blobAbortController.abort();
+                    blobAbortController = null;
+                }
                 isLoading = true;
                 magicIcon.classList.add('pulsing');
                 pasteBtn.disabled = true;
@@ -800,10 +811,13 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ url: targetUrl }),
                     });
-                    const data = await response.json();
-                    if (!response.ok) throw new Error(data.detail || 'Erro ao conectar com o servidor.');
+                    let data = null;
+                    try { data = await response.json(); } catch (_) {}
+                    if (!response.ok) {
+                        throw new Error((data && data.detail) || 'Servidor temporariamente indisponível. Tente novamente.');
+                    }
                     
-                    if (data.download_link) {
+                    if (data && data.download_link) {
                         currentDownloadLink = data.download_link;
                         currentCleanTitle = (data.title || 'video').replace(/[\\/*?:"<>|]/g, '').trim() || 'video';
                         currentFilename = `${currentCleanTitle}.mp4`;
@@ -817,24 +831,39 @@
                         resultView.classList.remove('hidden');
                         setMediaButtonsLoading(true);
 
+                        const controller = new AbortController();
+                        blobAbortController = controller;
+
                         // Pré-carrega o Blob em memória para que Salvar e Compartilhar sejam instantâneos (preserva gesto no iOS)
                         try {
-                            const resBlob = await fetch(currentDownloadLink);
-                            if (resBlob.ok) {
+                            const resBlob = await fetch(currentDownloadLink, { signal: controller.signal });
+                            if (controller.signal.aborted) return;
+                            const contentLen = parseInt(resBlob.headers.get('content-length') || '0', 10);
+                            if (contentLen > MAX_BLOB_PRELOAD_BYTES) {
+                                console.info('Vídeo grande demais para pré-carregamento em Blob; mantendo streaming direto.');
+                            } else if (resBlob.ok) {
                                 const blob = await resBlob.blob();
-                                const safeName = getSafeAsciiFilename(currentCleanTitle);
-                                currentFile = new File([blob], safeName, { 
-                                    type: 'video/mp4',
-                                    lastModified: Date.now()
-                                });
-                                if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-                                currentBlobUrl = URL.createObjectURL(blob);
-                                videoPlayer.src = currentBlobUrl;
-                                videoPlayer.play().catch(() => {});
+                                if (controller.signal.aborted) return;
+                                if (blob.size <= MAX_BLOB_PRELOAD_BYTES) {
+                                    const safeName = getSafeAsciiFilename(currentCleanTitle);
+                                    currentFile = new File([blob], safeName, { 
+                                        type: 'video/mp4',
+                                        lastModified: Date.now()
+                                    });
+                                    if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+                                    currentBlobUrl = URL.createObjectURL(blob);
+                                    videoPlayer.src = currentBlobUrl;
+                                    videoPlayer.play().catch(() => {});
+                                }
                             }
                         } catch (blobErr) {
-                            console.warn('Pré-carregamento do blob falhou:', blobErr);
+                            if (blobErr.name !== 'AbortError') {
+                                console.warn('Pré-carregamento do blob falhou:', blobErr);
+                            }
                         } finally {
+                            if (blobAbortController === controller) {
+                                blobAbortController = null;
+                            }
                             setMediaButtonsLoading(false);
                         }
                     }
@@ -888,6 +917,10 @@
 
             // Botão Reset para Novo Link
             resetBtn.addEventListener('click', () => {
+                if (blobAbortController) {
+                    blobAbortController.abort();
+                    blobAbortController = null;
+                }
                 videoPlayer.pause();
                 videoPlayer.removeAttribute('src');
                 videoPlayer.load();
@@ -898,6 +931,7 @@
                 }
                 currentFile = null;
                 currentDownloadLink = '';
+                setMediaButtonsLoading(false);
 
                 resultView.classList.add('hidden');
                 mainView.classList.remove('hidden');

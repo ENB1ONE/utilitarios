@@ -1,5 +1,5 @@
 // purevoid/sw.js - PureVoid Service Worker com atualizacao forcada
-const CACHE_NAME = 'purevoid-cache-v1.4.2';
+const CACHE_NAME = 'purevoid-cache-v1.4.3';
 
 // Força o Service Worker a ativar imediatamente sem esperar fechar as abas
 self.addEventListener('install', (event) => {
@@ -24,6 +24,9 @@ self.addEventListener('activate', (event) => {
 // Gerenciamento de Fetch
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
+    if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+        return;
+    }
 
     // Documentos HTML, navegacao e checagem de versao NUNCA devem vir de cache antigo
     if (

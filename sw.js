@@ -1,5 +1,5 @@
 // sw.js - Utilitarios Hub Service Worker
-const CACHE_NAME = 'utilitarios-cache-v1.2.0';
+const CACHE_NAME = 'utilitarios-cache-v1.4.3';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -21,6 +21,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
+    if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+        return;
+    }
 
     // Documentos HTML, navegacao e checagem de versao: Sempre da rede sem cache
     if (
